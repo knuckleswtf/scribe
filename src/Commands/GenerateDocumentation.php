@@ -130,7 +130,7 @@ class GenerateDocumentation extends Command
             // Renamed from forceRootUrl in Laravel 11.43 or so
             URL::useOrigin($baseUrl);
         } catch (\BadMethodCallException) {
-            URL::forceRootUrl($baseUrl);
+            URL::forceRootUrl($baseUrl); // @phpstan-ignore staticMethod.notFound
         }
 
         $this->forcing = $this->option('force');
