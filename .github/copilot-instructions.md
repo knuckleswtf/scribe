@@ -95,7 +95,7 @@ Scribe uses a strategy pattern for extraction:
 
 ### Key Dependencies
 - `nikic/php-parser` for parsing PHP code
-- `mpociot/reflection-docblock` for DocBlock parsing
+- `barryvdh/reflection-docblock` for DocBlock parsing
 - `fakerphp/faker` for generating examples
 - `symfony/yaml` and `symfony/var-exporter` for data export
 
@@ -116,7 +116,7 @@ Scribe uses a strategy pattern for extraction:
 ## CI/CD
 
 ### GitHub Actions
-- **Tests**: Run on PHP 8.1-8.4 with highest and lowest dependencies
+- **Tests**: An explicit matrix pinning the framework with `composer update --with="laravel/framework:…"` — Laravel 9 through 13 across PHP 8.1-8.4, plus one lowest-dependency job on Laravel 9
 - **Lint**: Run PHPStan on PHP 8.3 and 8.4
 - Runs on `v4` and `v5` branches and all PRs
 

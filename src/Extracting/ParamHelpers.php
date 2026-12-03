@@ -5,7 +5,6 @@ namespace Knuckles\Scribe\Extracting;
 use Faker\Factory;
 use Faker\Generator;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 trait ParamHelpers
@@ -75,7 +74,7 @@ trait ParamHelpers
     protected function generateDummyValue(string $type, array $hints = [])
     {
         if (! empty($hints['enumValues'])) {
-            return Arr::random($hints['enumValues']);
+            return $this->getFaker()->randomElement($hints['enumValues']);
         }
 
         $fakeFactory = $this->getDummyValueGenerator($type, $hints);
