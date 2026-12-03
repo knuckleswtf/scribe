@@ -185,7 +185,7 @@ class PostmanCollectionWriter
                     $endpoint->bodyParameters
                 );
                 foreach ($endpoint->fileParameters as $key => $value) {
-                    while (is_array($value)) {
+                    while (is_array($value)) { // @phpstan-ignore while.alwaysFalse
                         $keys = array_keys($value);
                         if ($keys[0] === 0) {
                             // List of files
