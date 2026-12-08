@@ -156,6 +156,27 @@ class GetFromMetadataAttributesTest extends TestCase
         ], $results);
     }
 
+    public function test_can_fetch_from_native_deprecated_attribute()
+    {
+        $expected = [
+            'bare' => true,
+            'withMessage' => 'Use v2 instead',
+            'withSince' => 'since 1.5',
+            'withBoth' => 'Use v2 instead (since 1.5)',
+            'positional' => 'Use v2 instead (since 1.5)',
+            'overridden' => '2023-01-01',
+        ];
+
+        foreach ($expected as $methodName => $deprecated) {
+            $endpoint = $this->endpoint(function (ExtractedEndpointData $e) use ($methodName) {
+                $e->controller = new \ReflectionClass(NativeDeprecatedAttributeTestController::class);
+                $e->method = $e->controller->getMethod($methodName);
+            });
+
+            $this->assertSame($deprecated, $this->fetch($endpoint)['deprecated'], $methodName);
+        }
+    }
+
     protected function fetch($endpoint): array
     {
         $strategy = new GetFromMetadataAttributes(new DocumentationConfig([
@@ -234,4 +255,26 @@ class MetadataAttributesTestController5
 class MetadataAttributesTestController6
 {
     public function c1() {}
+}
+
+class NativeDeprecatedAttributeTestController
+{
+    #[\Deprecated]
+    public function bare() {}
+
+    #[\Deprecated(message: 'Use v2 instead')]
+    public function withMessage() {}
+
+    #[\Deprecated(since: '1.5')]
+    public function withSince() {}
+
+    #[\Deprecated(message: 'Use v2 instead', since: '1.5')]
+    public function withBoth() {}
+
+    #[\Deprecated('Use v2 instead', '1.5')]
+    public function positional() {}
+
+    #[\Deprecated('Native message')]
+    #[Deprecated('2023-01-01')]
+    public function overridden() {}
 }
