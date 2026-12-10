@@ -348,7 +348,6 @@ trait ParsesValidationRules
     protected function processEnumValidationRule($rule, array &$parameterData, array $allParameters = []): void
     {
         $property = (new \ReflectionClass($rule))->getProperty('type');
-        $property->setAccessible(true);
         $enumClass = $property->getValue($rule);
 
         if (enum_exists($enumClass) && method_exists($enumClass, 'tryFrom')) {
