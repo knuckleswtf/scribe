@@ -39,6 +39,13 @@ trait ParsesValidationRules
 
                 // Make sure the user-specified description comes first (and add full stops where needed).
                 $description = $userSpecifiedParameterInfo['description'] ?? '';
+                if (Str::endsWith($parameter, '.*')) {
+                    // `ids` and `ids.*` are documented as one parameter, so don't repeat the same description
+                    $arrayName = mb_substr($parameter, 0, -2);
+                    if (isset($validationRulesByParameters[$arrayName]) && $description === ($customParameterData[$arrayName]['description'] ?? '')) {
+                        $description = '';
+                    }
+                }
                 if (! empty($description) && ! Str::endsWith($description, '.')) {
                     $description .= '.';
                 }
@@ -225,6 +232,10 @@ trait ParsesValidationRules
                         $previousSetter = $details['setter'];
                         $details['setter'] = fn () => [$previousSetter()];
                     }
+                }
+
+                if (isset($results[$name])) {
+                    $details = $this->mergeArrayDetailsIntoItemDetails($results[$name], $details);
                 }
             }
 
@@ -966,6 +977,39 @@ trait ParsesValidationRules
         }
 
         return $customParameterData;
+    }
+
+    /**
+     * The rules for `ids` and `ids.*` are documented as a single parameter, `ids`, with type `X[]`.
+     * Its type comes from the items, but we must not lose what was specified for the array itself.
+     */
+    private function mergeArrayDetailsIntoItemDetails(array $arrayDetails, array $itemDetails): array
+    {
+        if ($itemDetails['required']) {
+            // Make sure required items still get an example, even if the array is optional
+            $itemDetails['setter'] ??= fn () => $this->generateDummyValue($itemDetails['type']);
+        }
+
+        // `'ids.*' => 'required'` is about the items that are present; it doesn't make `ids` required
+        $itemDetails['required'] = $arrayDetails['required'];
+
+        $descriptions = array_filter([$arrayDetails['description'], $itemDetails['description']]);
+        $itemDetails['description'] = implode(' ', array_unique($descriptions));
+
+        $arrayExample = $arrayDetails['example'];
+        if (is_array($arrayExample)) {
+            // An `X[]` is a list. File paths in arrays don't get converted to files, so keep the generated files
+            $useArrayExample = array_is_list($arrayExample) && ! Str::startsWith($itemDetails['type'], 'file');
+        } else {
+            // A required array must always have an example
+            $useArrayExample = ! $arrayDetails['required'] && in_array($arrayExample, [null, 'No-example'], true);
+        }
+
+        if ($useArrayExample) {
+            $itemDetails['example'] = $arrayExample;
+        }
+
+        return $itemDetails;
     }
 
     private function examplePresent(array $parameterData)

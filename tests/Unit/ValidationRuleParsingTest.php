@@ -5,6 +5,7 @@ namespace Knuckles\Scribe\Tests\Unit;
 use Illuminate\Contracts\Validation\InvokableRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Application;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Translation\Translator;
@@ -545,6 +546,115 @@ class ValidationRuleParsingTest extends BaseLaravelTest
         $results = $this->strategy->parse($ruleset);
         $this->assertCount(2, $results);
         $this->assertEquals(true, $results['array_param']['required']);
+    }
+
+    public function test_array_status_is_not_taken_from_its_items()
+    {
+        $results = $this->strategy->parse([
+            'ids' => 'required|array',
+            'ids.*' => 'integer',
+            'tags' => 'array',
+            'tags.*' => 'required|string',
+            'cars' => 'required|array',
+            'cars.*' => 'array',
+            'cars.*.year' => 'integer',
+            'data' => 'array',
+            'data.matrix' => 'required|array',
+            'data.matrix.*' => 'array',
+            'data.matrix.*.*' => 'integer',
+        ]);
+
+        $this->assertEquals('integer[]', $results['ids']['type']);
+        $this->assertTrue($results['ids']['required']);
+        $this->assertEquals('string[]', $results['tags']['type']);
+        $this->assertFalse($results['tags']['required']);
+        $this->assertEquals('object[]', $results['cars']['type']);
+        $this->assertTrue($results['cars']['required']);
+        $this->assertEquals('integer[][]', $results['data.matrix']['type']);
+        $this->assertTrue($results['data.matrix']['required']);
+    }
+
+    public function test_keeps_array_description_and_example_when_items_have_rules()
+    {
+        $results = $this->strategy->parse([
+            'ids' => 'required|array|max:5',
+            'ids.*' => 'integer|min:10',
+            'tags' => 'array',
+            'tags.*' => 'string',
+            'names' => 'array',
+            'names.*' => 'string',
+        ], [
+            'ids' => ['description' => 'The user IDs', 'example' => [11, 12]],
+            'tags' => ['example' => 'No-example'],
+            'names.*' => ['description' => 'A name', 'example' => 'Ada'],
+        ]);
+
+        $this->assertEquals('The user IDs. Must not have more than 5 items. Must be at least 10.', $results['ids']['description']);
+        $this->assertEquals([11, 12], $results['ids']['example']);
+        $this->assertNull($results['tags']['example']);
+        $this->assertEquals('A name.', $results['names']['description']);
+        $this->assertEquals(['Ada'], $results['names']['example']);
+    }
+
+    public function test_generates_array_example_from_items_when_array_example_cannot_be_used()
+    {
+        $results = $this->strategy->parse([
+            'ids' => 'array',
+            'ids.*' => 'integer',
+            'photos' => 'array',
+            'photos.*' => 'image',
+            'users' => 'array',
+            'users.*' => 'required|exists:users,id',
+            'rows' => 'array',
+            'rows.*' => 'array',
+            'rows.*.*' => 'integer',
+        ], [
+            'ids' => ['example' => 5],
+            'rows' => ['example' => ['a' => [1, 2]]],
+            'photos' => ['example' => ['photo.png']],
+        ]);
+
+        $this->assertIsInt($results['ids']['example'][0]);
+        $this->assertInstanceOf(UploadedFile::class, $results['photos']['example'][0]);
+        $this->assertIsString($results['users']['example'][0]);
+        $this->assertIsInt($results['rows']['example'][0][0]);
+    }
+
+    public function test_always_generates_example_for_required_array()
+    {
+        $results = $this->strategy->parse([
+            'null' => 'required|array',
+            'null.*' => 'integer',
+            'no_example' => 'required|array',
+            'no_example.*' => 'integer',
+            'text' => 'required|array',
+            'text.*' => 'integer',
+        ], [
+            'null' => ['example' => null],
+            'no_example' => ['example' => 'No-example'],
+            'text' => ['example' => '1,2,3'],
+        ]);
+
+        $this->assertIsInt($results['null']['example'][0]);
+        $this->assertIsInt($results['no_example']['example'][0]);
+        $this->assertIsInt($results['text']['example'][0]);
+    }
+
+    public function test_does_not_repeat_description_set_on_both_array_and_items()
+    {
+        $results = $this->strategy->parse([
+            'ids' => 'array|max:5',
+            'ids.*' => 'integer|min:10',
+            'names.*' => 'string',
+        ], [
+            'ids' => ['description' => 'The IDs'],
+            'ids.*' => ['description' => 'The IDs'],
+            'names' => ['description' => 'The names'],
+            'names.*' => ['description' => 'The names'],
+        ]);
+
+        $this->assertEquals('The IDs. Must not have more than 5 items. Must be at least 10.', $results['ids']['description']);
+        $this->assertEquals('The names.', $results['names']['description']);
     }
 
     public function test_can_parse_custom_closure_rules()
