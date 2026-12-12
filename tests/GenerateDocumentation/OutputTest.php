@@ -199,6 +199,19 @@ class OutputTest extends BaseLaravelTest
         $this->assertEquals($fixtureSpec, $generatedSpec);
     }
 
+    public function test_response_codes_are_strings_in_generated_openapi_spec_file()
+    {
+        RouteFacade::get('/api/withResponseTag', [TestController::class, 'withResponseTag']);
+        $this->setConfig(['openapi.enabled' => true]);
+
+        $this->generate();
+
+        // Check the raw file, since PHP turns '200' into an integer when the YAML is parsed into an array
+        $generatedSpec = file_get_contents($this->openapiOutputPath());
+        $this->assertMatchesRegularExpression("/^ +'200':$/m", $generatedSpec);
+        $this->assertDoesNotMatchRegularExpression('/^ +\d+:/m', $generatedSpec);
+    }
+
     public function test_generated_openapi31_spec_file_is_correct()
     {
         if (phpversion() < 8.3) {
