@@ -140,6 +140,46 @@ class PostmanCollectionWriterTest extends BaseUnitTest
         ], $variableData[2]);
     }
 
+    public function test_nested_query_parameters_are_documented()
+    {
+        $endpointData = $this->createMockEndpointData('fake/path');
+        $endpointData->queryParameters = [
+            'sort' => new Parameter([
+                'name' => 'sort',
+                'type' => 'object[]',
+                'required' => true,
+                'example' => [['field' => 'name', 'dir' => 'asc'], ['field' => 'age']],
+            ]),
+            'filter' => new Parameter([
+                'name' => 'filter',
+                'type' => 'object',
+                'required' => true,
+                'example' => ['author.name' => 'Ann', 'tags' => ['a', 'b'], 'none' => []],
+            ]),
+            'empty' => new Parameter([
+                'name' => 'empty',
+                'type' => 'object[]',
+                'required' => true,
+                'example' => [[]],
+            ]),
+        ];
+        $endpointData->cleanQueryParameters = Extractor::cleanParams($endpointData->queryParameters);
+
+        $endpoints = $this->createMockEndpointGroup([$endpointData]);
+        $collection = $this->generate(endpoints: [$endpoints]);
+
+        $query = data_get($collection, 'item.0.item.0.request.url.query');
+        $this->assertSame([
+            'sort[0][field]' => 'name',
+            'sort[0][dir]' => 'asc',
+            'sort[1][field]' => 'age',
+            'filter[author.name]' => 'Ann',
+            'filter[tags][0]' => 'a',
+            'filter[tags][1]' => 'b',
+            'empty[]' => '',
+        ], array_column($query, 'value', 'key'));
+    }
+
     public function test_url_parameters_are_not_included_if_missing_from_path()
     {
         $endpointData = $this->createMockEndpointData('fake/path');

@@ -293,14 +293,14 @@ class PostmanCollectionWriter
             }
 
             if (Str::endsWith($parameterData->type, '[]') || $parameterData->type === 'object') {
-                $values = empty($parameterData->example) ? [] : $parameterData->example;
-                foreach ($values as $index => $value) {
-                    // PHP's parse_str supports array query parameters as filters[0]=name&filters[1]=age OR filters[]=name&filters[]=age
-                    // Going with the first to also support object query parameters
-                    // See https://www.php.net/manual/en/function.parse-str.php
+                // PHP's parse_str supports array query parameters as filters[0]=name&filters[1]=age OR filters[]=name&filters[]=age
+                // Going with the first to also support object query parameters
+                // See https://www.php.net/manual/en/function.parse-str.php
+                $values = empty($parameterData->example) ? [] : $this->getFormDataParams($parameterData->example, $name);
+                foreach ($values as $value) {
                     $query[] = [
-                        'key' => "{$name}[{$index}]",
-                        'value' => is_string($value) ? $value : (string) $value,
+                        'key' => $value['key'],
+                        'value' => $value['value'],
                         'description' => strip_tags((string) $parameterData->description),
                         // Default query params to disabled if they aren't required and have empty values
                         'disabled' => ! $parameterData->required && empty($parameterData->example),
