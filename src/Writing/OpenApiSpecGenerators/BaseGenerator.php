@@ -200,8 +200,9 @@ class BaseGenerator extends OpenApiGenerator
             return $schema;
         }
 
+        $type = $this->convertScribeOrPHPTypeToOpenAPIType(gettype($value));
         $schema = [
-            'type' => $this->convertScribeOrPHPTypeToOpenAPIType(gettype($value)),
+            'type' => $type,
             'example' => $value,
         ];
         $this->setDescription($schema, $endpoint, $path);
@@ -212,26 +213,50 @@ class BaseGenerator extends OpenApiGenerator
             $schema['enum'] = $endpoint->responseFields[$path]->enumValues;
         }
 
-        if ($schema['type'] === 'array' && ! empty($value)) {
+        if ($type === 'array') {
             $schema['example'] = json_decode(json_encode($schema['example']), true); // Convert stdClass to array
+            $schema['items'] = $this->generateItemsSchemaForResponseArray($value, $endpoint, $path);
+        }
 
-            $sample = $value[0];
-            $typeOfEachItem = $this->convertScribeOrPHPTypeToOpenAPIType(gettype($sample));
-            $schema['items']['type'] = $typeOfEachItem;
+        return $schema;
+    }
 
-            if ($typeOfEachItem === 'object') {
-                $schema['items']['properties'] = collect($sample)->mapWithKeys(function ($v, $k) use ($endpoint, $path) {
-                    return [$k => $this->generateSchemaForResponseValue($v, $endpoint, "{$path}.{$k}")];
-                })->toArray();
+    /**
+     * Generate the schema for the items of an array in a response, based on the first item.
+     * The spec requires every array to have `items`, even if it's empty or contains other arrays.
+     */
+    protected function generateItemsSchemaForResponseArray(
+        array $value,
+        OutputEndpointData $endpoint,
+        string $path = '',
+        ?string $documentedType = null,
+    ): array {
+        $documentedType ??= $endpoint->responseFields[$path]->type ?? '';
+        $itemType = Utils::isArrayType($documentedType) ? Utils::getBaseTypeFromArrayType($documentedType) : '';
 
-                $required = $this->filterRequiredResponseFields(
-                    $endpoint,
-                    array_keys($schema['items']['properties']),
-                    $path
-                );
-                if ($required) {
-                    $schema['items']['required'] = $required;
-                }
+        if (empty($value)) {
+            if (Utils::isArrayType($itemType)) {
+                return ['type' => 'array', 'items' => $this->generateItemsSchemaForResponseArray([], $endpoint, $path, $itemType)];
+            }
+
+            // If the type isn't documented, we have no better idea than `object`
+            return ['type' => $this->isSupportedTypeInDocBlocks($itemType) ? static::normalizeTypeName($itemType) : 'object'];
+        }
+
+        $sample = $value[0];
+        $schema = ['type' => $this->convertScribeOrPHPTypeToOpenAPIType(gettype($sample))];
+
+        if ($schema['type'] === 'array') {
+            $schema['items'] = $this->generateItemsSchemaForResponseArray($sample, $endpoint, $path, $itemType);
+        } elseif ($schema['type'] === 'object') {
+            $properties = collect($sample)->mapWithKeys(function ($v, $k) use ($endpoint, $path) {
+                return [$k => $this->generateSchemaForResponseValue($v, $endpoint, $path === '' ? $k : "{$path}.{$k}")];
+            })->toArray();
+            $schema['properties'] = $this->objectIfEmpty($properties);
+
+            $required = $this->filterRequiredResponseFields($endpoint, array_keys($properties), $path);
+            if ($required) {
+                $schema['required'] = $required;
             }
         }
 
@@ -468,57 +493,11 @@ class BaseGenerator extends OpenApiGenerator
                 ];
 
             case 'array':
-                if (! count($decoded)) {
-                    // empty array
-                    return [
-                        $contentType => [
-                            'schema' => [
-                                'type' => 'array',
-                                'items' => [
-                                    'type' => 'object', // No better idea what to put here
-                                ],
-                                'example' => $decoded,
-                            ],
-                        ],
-                    ];
-                }
-
-                // Non-empty array
-                if (is_object($decoded[0])) {
-                    // If the first item is an object, we assume it's an array of objects
-                    $properties = collect($decoded[0])->mapWithKeys(function ($value, $key) use ($endpoint) {
-                        return [$key => $this->generateSchemaForResponseValue($value, $endpoint, $key)];
-                    })->toArray();
-
-                    $requiredFields = $this->filterRequiredResponseFields($endpoint, array_keys($properties));
-
-                    $items = [
-                        'type' => $this->convertScribeOrPHPTypeToOpenAPIType(gettype($decoded[0])),
-                        'properties' => $this->objectIfEmpty($properties),
-                    ];
-
-                    if ($requiredFields) {
-                        $items['required'] = $requiredFields;
-                    }
-
-                    return [
-                        $contentType => [
-                            'schema' => [
-                                'type' => 'array',
-                                'items' => $items,
-                                'example' => $decoded,
-                            ],
-                        ],
-                    ];
-                }
-
                 return [
                     $contentType => [
                         'schema' => [
                             'type' => 'array',
-                            'items' => [
-                                'type' => $this->convertScribeOrPHPTypeToOpenAPIType(gettype($decoded[0])),
-                            ],
+                            'items' => $this->generateItemsSchemaForResponseArray($decoded, $endpoint),
                             'example' => $decoded,
                         ],
                     ],
