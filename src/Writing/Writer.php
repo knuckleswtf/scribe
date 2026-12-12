@@ -100,7 +100,13 @@ class Writer
         $writer = app()->makeWith(OpenAPISpecWriter::class, ['config' => $this->config]);
         $spec = $writer->generateSpecContent($groupedEndpoints);
 
-        return Yaml::dump($spec, 20, 2, Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE | Yaml::DUMP_OBJECT_AS_MAP);
+        // PHP casts numeric string keys to integers, so response codes have to be turned back into strings here
+        return Yaml::dump(
+            $spec,
+            20,
+            2,
+            Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE | Yaml::DUMP_OBJECT_AS_MAP | Yaml::DUMP_NUMERIC_KEY_AS_STRING
+        );
     }
 
     /**
