@@ -1139,6 +1139,77 @@ class OpenAPISpecWriterTest extends BaseUnitTest
         $this->assertEquals([], $schemaForEmptyArray['example']);
     }
 
+    public function test_always_adds_items_to_arrays_in_responses()
+    {
+        $endpoint = $this->createMockEndpointData([
+            'uri' => '/object',
+            'httpMethods' => ['GET'],
+            'responses' => [[
+                'status' => 200,
+                'content' => '{"empty": [], "documented": [], "nested": [[1, 2]], "objects": [[{"id": 1}]], "data": [{"tags": [], "meta": {}}, {}], "blank": [{}]}',
+            ]],
+            'responseFields' => [
+                'documented' => ['name' => 'documented', 'type' => 'string[]', 'description' => ''],
+                'objects.id' => ['name' => 'objects.id', 'type' => 'integer', 'description' => 'The ID', 'required' => true],
+            ],
+        ]);
+        $listEndpoint = $this->createMockEndpointData([
+            'uri' => '/list',
+            'httpMethods' => ['GET'],
+            'responses' => [['status' => 200, 'content' => '[[1, 2], [3, 4]]']],
+        ]);
+
+        $results = $this->generate([$this->createGroup([$endpoint, $listEndpoint])]);
+
+        $properties = $results['paths']['/object']['get']['responses']['200']['content']['application/json']['schema']['properties'];
+        $this->assertEquals(['type' => 'object'], $properties['empty']['items']);
+        $this->assertEquals(['type' => 'string'], $properties['documented']['items']);
+        $this->assertEquals(['type' => 'array', 'items' => ['type' => 'integer']], $properties['nested']['items']);
+        $this->assertEquals([
+            'type' => 'array',
+            'items' => [
+                'type' => 'object',
+                'properties' => ['id' => ['type' => 'integer', 'example' => 1, 'description' => 'The ID']],
+                'required' => ['id'],
+            ],
+        ], $properties['objects']['items']);
+        $this->assertEquals(['type' => 'object'], $properties['data']['items']['properties']['tags']['items']);
+        // Must be an object, so it isn't written to the spec as []
+        $this->assertEquals(new \stdClass, $properties['blank']['items']['properties']);
+
+        $listSchema = $results['paths']['/list']['get']['responses']['200']['content']['application/json']['schema'];
+        $this->assertEquals(['type' => 'array', 'items' => ['type' => 'integer']], $listSchema['items']);
+    }
+
+    public function test_uses_documented_type_for_items_of_empty_response_arrays()
+    {
+        $integers = ['type' => 'array', 'items' => ['type' => 'integer']];
+        $endpoint = $this->createMockEndpointData([
+            'uri' => '/test',
+            'httpMethods' => ['GET'],
+            'responses' => [[
+                'status' => 200,
+                'content' => '{"tags": [], "matrix": [], "rows": [[], [1, 2]], "cube": [[], [[1]]], "unknown": []}',
+            ]],
+            'responseFields' => [
+                'tags' => ['name' => 'tags', 'type' => 'string[]', 'description' => ''],
+                'matrix' => ['name' => 'matrix', 'type' => 'integer[][]', 'description' => ''],
+                'rows' => ['name' => 'rows', 'type' => 'integer[][]', 'description' => ''],
+                'cube' => ['name' => 'cube', 'type' => 'integer[][][]', 'description' => ''],
+                'unknown' => ['name' => 'unknown', 'type' => 'Tag[]', 'description' => ''],
+            ],
+        ]);
+
+        $results = $this->generate([$this->createGroup([$endpoint])]);
+
+        $properties = $results['paths']['/test']['get']['responses']['200']['content']['application/json']['schema']['properties'];
+        $this->assertSame(['type' => 'string'], $properties['tags']['items']);
+        $this->assertSame($integers, $properties['matrix']['items']);
+        $this->assertSame($integers, $properties['rows']['items']);
+        $this->assertSame(['type' => 'array', 'items' => $integers], $properties['cube']['items']);
+        $this->assertSame(['type' => 'object'], $properties['unknown']['items']);
+    }
+
     public function test_adds_required_fields_on_array_of_objects()
     {
         $endpointData = $this->createMockEndpointData([
@@ -1779,6 +1850,26 @@ class OpenAPISpecWriterTest extends BaseUnitTest
         $this->assertContains('string', $nullableFieldSchema['type']);
         $this->assertContains('null', $nullableFieldSchema['type']);
         $this->assertArrayNotHasKey('nullable', $nullableFieldSchema);
+    }
+
+    public function test_keeps_items_of_nullable_response_arrays_in_openapi31()
+    {
+        $endpoint = $this->createMockEndpointData([
+            'uri' => '/test',
+            'httpMethods' => ['GET'],
+            'responses' => [['status' => 200, 'content' => '{"tags": ["php"]}']],
+            'responseFields' => [
+                'tags' => ['name' => 'tags', 'type' => 'string[]', 'description' => '', 'nullable' => true],
+            ],
+        ]);
+
+        $config = array_merge($this->config, ['openapi' => ['version' => '3.1.0']]);
+        $writer = new OpenAPISpecWriter(new DocumentationConfig($config));
+        $results = $writer->generateSpecContent([$this->createGroup([$endpoint])]);
+
+        $tagsSchema = $results['paths']['/test']['get']['responses']['200']['content']['application/json']['schema']['properties']['tags'];
+        $this->assertEquals(['array', 'null'], $tagsSchema['type']);
+        $this->assertEquals(['type' => 'string'], $tagsSchema['items']);
     }
 
     public function test_uses_nullable_property_in_openapi30()
