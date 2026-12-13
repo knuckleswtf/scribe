@@ -67,7 +67,7 @@
 <form id="form-{{ $endpoint->endpointId() }}" data-method="{{ $endpoint->httpMethods[0] }}"
       data-path="{{ $endpoint->uri }}"
       data-authed="{{ $endpoint->isAuthed() ? 1 : 0 }}"
-      data-hasfiles="{{ $endpoint->hasFiles() ? 1 : 0 }}"
+      data-hasfiles="{{ $endpoint->hasFileInputs() ? 1 : 0 }}"
       data-isarraybody="{{ $endpoint->isArrayBody() ? 1 : 0 }}"
       autocomplete="off"
       onsubmit="event.preventDefault(); executeTryOut('{{ $endpoint->endpointId() }}', this);">

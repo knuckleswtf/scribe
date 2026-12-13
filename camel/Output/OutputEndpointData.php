@@ -296,6 +296,13 @@ class OutputEndpointData extends BaseDTO
         return count($this->fileParameters) > 0;
     }
 
+    public function hasFileInputs(): bool
+    {
+        // Optional files marked No-example still need a file input in Try It Out.
+        return $this->hasFiles() || collect($this->bodyParameters)
+            ->contains(fn (Parameter $parameter) => mb_rtrim($parameter->type, '[]') === 'file');
+    }
+
     public function isArrayBody(): bool
     {
         return count($this->nestedBodyParameters) === 1
@@ -314,7 +321,7 @@ class OutputEndpointData extends BaseDTO
 
     public function hasJsonBody(): bool
     {
-        if ($this->hasFiles() || empty($this->nestedBodyParameters)) {
+        if ($this->hasFileInputs() || empty($this->nestedBodyParameters)) {
             return false;
         }
 
