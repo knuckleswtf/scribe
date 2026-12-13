@@ -8,7 +8,7 @@
         <form class="TryItPanel sl-bg-canvas-100 sl-rounded-lg"
               data-method="{{ $endpoint->httpMethods[0] }}"
               data-path="{{ $endpoint->uri }}"
-              data-hasfiles="{{ $endpoint->hasFiles() ? 1 : 0 }}"
+              data-hasfiles="{{ $endpoint->hasFileInputs() ? 1 : 0 }}"
               data-hasjsonbody="{{ $endpoint->hasJsonBody() ? 1 : 0 }}">
             @if($endpoint->isAuthed() && $metadata['auth']['location'] !== 'body')
                 <div class="sl-panel sl-outline-none sl-w-full expandable">

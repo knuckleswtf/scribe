@@ -601,6 +601,25 @@ class OutputTest extends BaseLaravelTest
         $this->assertEquals('multipart/form-data', $group['endpoints'][2]['headers']['Content-Type']);
     }
 
+    /**
+     * @dataProvider themes
+     */
+    #[DataProvider('themes')]
+    public function test_try_it_out_accepts_file_uploads_without_an_example(string $theme)
+    {
+        /**
+         * @bodyParam name string required
+         * @bodyParam photo file Profile photo. No-example
+         */
+        RouteFacade::post('profile', fn () => null);
+        $this->setConfig(['theme' => $theme]);
+
+        $this->generate();
+
+        $docs = new Crawler(file_get_contents($this->bladeOutputPath()));
+        $this->assertCount(1, $docs->filter('form[data-hasfiles="1"] input[type="file"][name="photo"]'));
+    }
+
     public function test_html_special_characters_in_json_body_are_properly_escaped_in_elements_theme()
     {
         RouteFacade::post('/api/withHtmlSpecialCharsInBody', [TestController::class, 'withHtmlSpecialCharsInBody']);
