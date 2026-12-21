@@ -86,12 +86,12 @@ class ApiResourceResponseTools
             // [15, 'simple'] : means ::simplePaginate(15)
             if (count($paginationStrategy) === 1) {
                 $perPage = $paginationStrategy[0];
-                $paginator = new LengthAwarePaginator(
+                $paginator = app(LengthAwarePaginator::class, [
                     // For some reason, the LengthAware paginator needs only first page items to work correctly
-                    collect($models)->slice(0, $perPage),
-                    count($models),
-                    $perPage
-                );
+                    'items' => collect($models)->slice(0, $perPage),
+                    'total' => count($models),
+                    'perPage' => $perPage,
+                ]);
                 $list = $paginator;
             } elseif (count($paginationStrategy) === 2 && $paginationStrategy[1] === 'simple') {
                 $perPage = $paginationStrategy[0];
