@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## <Version> (<Release date>)
 ### Fixed
+- Resolve `LengthAwarePaginator` through Laravel's service container when generating API resource and transformer examples, so custom paginator bindings are honored ([#883](https://github.com/knuckleswtf/scribe/issues/883))
 
 ### Modified
 

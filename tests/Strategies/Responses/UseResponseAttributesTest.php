@@ -5,6 +5,7 @@ namespace Knuckles\Scribe\Tests\Strategies\Responses;
 use Illuminate\Database\Eloquent\Factory;
 use Illuminate\Database\Eloquent\LegacyFactoryServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Schema;
 use Knuckles\Camel\Extraction\ExtractedEndpointData;
@@ -192,6 +193,24 @@ class UseResponseAttributesTest extends BaseLaravelTest
                 ]),
             ],
         ], $results);
+    }
+
+    /**
+     * @testWith ["paginatedApiResource", "links.next"]
+     *           ["transformerAttributes", "meta.pagination.links.next"]
+     */
+    #[TestWith(['paginatedApiResource', 'links.next'])]
+    #[TestWith(['transformerAttributes', 'meta.pagination.links.next'])]
+    public function test_paginated_examples_use_the_bound_length_aware_paginator(string $method, string $nextLink): void
+    {
+        $this->app->bind(LengthAwarePaginator::class, function ($app, array $parameters) {
+            return (new LengthAwarePaginator(...$parameters))->setPageName('custom_page');
+        });
+
+        $results = $this->fetch($this->endpoint($method));
+        $content = json_decode($results[0]['content'], true);
+
+        $this->assertSame('/?custom_page=2', data_get($content, $nextLink));
     }
 
     public function test_can_parse_transformer_attributes()
@@ -607,6 +626,9 @@ class ResponseAttributesTestController
         paginate: [IlluminatePaginatorAdapter::class, 1]
     )]
     public function transformerAttributes() {}
+
+    #[ResponseFromApiResource(TestUserApiResource::class, collection: true, paginate: 1)]
+    public function paginatedApiResource() {}
 
     #[ResponseFromApiResource(TestUserApiResource::class, collection: true, cursorPaginate: 1)]
     public function apiResourceAttributesWithCursorPaginate() {}

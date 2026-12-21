@@ -28,7 +28,11 @@ class TransformerResponseTools
                 // Need to pass only the first page to both adapter and paginator, otherwise they will display ebverything
                 $firstPage = collect($models)->slice(0, $perPage);
                 $resource = new Collection($firstPage, new $transformerClass, $resourceKey);
-                $paginator = new LengthAwarePaginator($firstPage, $total, $perPage);
+                $paginator = app(LengthAwarePaginator::class, [
+                    'items' => $firstPage,
+                    'total' => $total,
+                    'perPage' => $perPage,
+                ]);
                 $resource->setPaginator(new $paginatorAdapter($paginator));
             }
         } else {
