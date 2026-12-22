@@ -126,6 +126,9 @@ class BaseGenerator extends OpenApiGenerator
             }
 
             if ($baseType === 'object' && ! empty($field->__fields)) {
+                if ($this->hasEmptyDefaultExample($field)) {
+                    unset($fieldData['example']);
+                }
                 if ($fieldData['items']['type'] === 'object') {
                     $fieldData['items']['properties'] = [];
                 }
@@ -153,6 +156,9 @@ class BaseGenerator extends OpenApiGenerator
             // The spec doesn't allow for an empty `required` array. Must have something there.
             if (empty($data['required'])) {
                 unset($data['required']);
+            }
+            if ($this->hasEmptyDefaultExample($field)) {
+                unset($data['example']);
             }
 
             return $data;
@@ -566,6 +572,24 @@ class BaseGenerator extends OpenApiGenerator
             'NULL' => 'string',
             default => $type,
         };
+    }
+
+    /**
+     * When no example was specified for an object or an array of objects, it defaults to null, `[]` or `[[]]`.
+     * If the fields are documented, such an example only hides them: tools like Scalar and Swagger UI
+     * show it as is, but without it they build a full example from the fields.
+     */
+    protected function hasEmptyDefaultExample(Parameter $field): bool
+    {
+        if (empty($field->__fields) || $field->exampleWasSpecified) {
+            return false;
+        }
+
+        $example = $field->example ?? [];
+
+        return is_array($example)
+            && array_is_list($example)
+            && array_filter($example, fn ($item) => $item !== []) === [];
     }
 
     /**

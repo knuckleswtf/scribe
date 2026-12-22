@@ -424,7 +424,6 @@ class OpenAPISpecWriterTest extends BaseUnitTest
                             ],
                             'objectParam' => [
                                 'description' => 'Object param',
-                                'example' => [],
                                 'type' => 'object',
                                 'properties' => [
                                     'field' => [
@@ -465,7 +464,6 @@ class OpenAPISpecWriterTest extends BaseUnitTest
                             ],
                             'objectArrayParam' => [
                                 'description' => 'Object array param',
-                                'example' => [[]],
                                 'type' => 'array',
                                 'items' => [
                                     'type' => 'object',
@@ -492,6 +490,62 @@ class OpenAPISpecWriterTest extends BaseUnitTest
                 ],
             ],
         ], $results['paths']['/path2']['put']['requestBody']);
+    }
+
+    public function test_omits_empty_default_examples_when_an_objects_fields_are_documented()
+    {
+        $param = fn (string $name, string $type, mixed $example, bool $exampleWasSpecified = false) => [
+            'name' => $name,
+            'type' => $type,
+            'description' => '',
+            'required' => true,
+            'example' => $example,
+            'exampleWasSpecified' => $exampleWasSpecified,
+        ];
+        $endpoint = $this->createMockEndpointData([
+            'httpMethods' => ['POST'],
+            'uri' => '/path1',
+            'bodyParameters' => [
+                'meta' => $param('meta', 'object', []),
+                'meta.driver' => $param('meta.driver', 'string', 'Ann'),
+                'data' => $param('data', 'object[]', [[]]),
+                'data[].id' => $param('data[].id', 'string', 'Foobar1313'),
+                'data[].stops' => $param('data[].stops', 'object[]', [[], []]),
+                'data[].stops[].city' => $param('data[].stops[].city', 'string', 'Oslo'),
+                'optionalList' => ['required' => false] + $param('optionalList', 'object[]', null),
+                'optionalList[].id' => $param('optionalList[].id', 'integer', 2),
+                'optionalObject' => ['required' => false] + $param('optionalObject', 'object', null),
+                'optionalObject.id' => $param('optionalObject.id', 'integer', 3),
+                // These ones should keep their examples
+                'filled' => $param('filled', 'object[]', [['id' => 0]]),
+                'filled[].id' => $param('filled[].id', 'integer', 0),
+                'emptyOnPurpose' => $param('emptyOnPurpose', 'object[]', [], true),
+                'emptyOnPurpose[].id' => $param('emptyOnPurpose[].id', 'integer', 4),
+                'noFields' => $param('noFields', 'object', []),
+            ],
+        ]);
+        $groups = [$this->createGroup([$endpoint])];
+
+        foreach (['3.0.3' => 'example', '3.1.0' => 'examples'] as $version => $exampleKey) {
+            $config = array_merge($this->config, ['openapi' => ['version' => $version]]);
+            $results = (new OpenAPISpecWriter(new DocumentationConfig($config)))->generateSpecContent($groups);
+            $properties = $results['paths']['/path1']['post']['requestBody']['content']['application/json']['schema']['properties'];
+
+            $this->assertArrayNotHasKey($exampleKey, $properties['meta']);
+            $this->assertArrayHasKey($exampleKey, $properties['meta']['properties']['driver']);
+            $this->assertArrayNotHasKey($exampleKey, $properties['data']);
+            $dataProperties = $properties['data']['items']['properties'];
+            $this->assertArrayHasKey($exampleKey, $dataProperties['id']);
+            $this->assertArrayNotHasKey($exampleKey, $dataProperties['stops']);
+            $this->assertArrayHasKey($exampleKey, $dataProperties['stops']['items']['properties']['city']);
+            $this->assertArrayNotHasKey($exampleKey, $properties['optionalList']);
+            $this->assertArrayNotHasKey($exampleKey, $properties['optionalObject']);
+
+            $asExample = fn ($value) => $exampleKey === 'examples' ? [$value] : $value;
+            $this->assertSame($asExample([['id' => 0]]), $properties['filled'][$exampleKey]);
+            $this->assertSame($asExample([]), $properties['emptyOnPurpose'][$exampleKey]);
+            $this->assertSame($asExample([]), $properties['noFields'][$exampleKey]);
+        }
     }
 
     public function test_adds_responses_correctly_as_responses_on_operation_object()

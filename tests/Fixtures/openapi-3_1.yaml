@@ -309,8 +309,6 @@ paths:
                                     contacts:
                                         type: array
                                         description: 'Contact info'
-                                        examples:
-                                            - [[]]
                                         items:
                                             type: object
                                             properties:
