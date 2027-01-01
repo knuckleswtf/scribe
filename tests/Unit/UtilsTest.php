@@ -2,6 +2,8 @@
 
 namespace Knuckles\Scribe\Tests\Unit;
 
+use Closure;
+use Illuminate\Routing\Route;
 use Knuckles\Scribe\Tests\BaseLaravelTest;
 use Knuckles\Scribe\Tools\Utils;
 
@@ -23,5 +25,18 @@ class UtilsTest extends BaseLaravelTest
         } else { // If deletion fails, you can handle the error as needed
             dump("Failed to delete directory: {$dir}");
         }
+    }
+
+    public function test_get_route_class_and_method_names_of_cached_closure_route()
+    {
+        $route = new Route(['GET'], '/test', ['uses' => fn () => 'test']);
+        // This is how `php artisan route:cache` stores a closure route.
+        $route->prepareForSerialization();
+
+        [$closure, $method] = Utils::getRouteClassAndMethodNames($route);
+
+        $this->assertInstanceOf(Closure::class, $closure);
+        $this->assertEquals('__invoke', $method);
+        $this->assertEquals('test', $closure());
     }
 }

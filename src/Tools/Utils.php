@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Routing\Route;
+use Illuminate\Routing\RouteAction;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Knuckles\Scribe\Exceptions\CouldntFindFactory;
@@ -83,6 +84,11 @@ class Utils
                 return $uses;
             }
             if (is_string($uses)) {
+                // `php artisan route:cache` stores a closure route's closure serialized.
+                if (RouteAction::containsSerializedClosure($action)) {
+                    return [unserialize($uses)->getClosure(), '__invoke'];
+                }
+
                 $usesArray = explode('@', $uses);
                 if (count($usesArray) < 2) {
                     throw CouldntGetRouteDetails::new();
